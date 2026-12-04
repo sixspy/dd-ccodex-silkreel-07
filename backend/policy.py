@@ -30,6 +30,30 @@ def assert_formal_cohesion(check: dict) -> None:
         raise PolicyError("抱合检出未合格，禁止出库扣余")
 
 
+# ---------- silkreel-07 络交张力闸 ----------
+TENSION_CHANGE_LOCK = "张力换筒锁"
+
+
+def assert_tension_receipt(tension_cn: float | None) -> None:
+    """张力回执未达标，换筒号禁止抬正式栏。"""
+    if tension_cn is None:
+        raise PolicyError("本机张力簿无回执，禁止换筒续络")
+    if not _tension_ok(tension_cn):
+        raise PolicyError(f"络交张力超差，禁止换筒续络（回执 {tension_cn} cN）")
+
+
+def _tension_ok(tension_cn: float) -> bool:
+    from backend.silk_rules import tension_in_band
+
+    return tension_in_band(tension_cn)
+
+
+def assert_same_machine(ledger_machine: str, request_machine: str) -> None:
+    if ledger_machine != request_machine:
+        raise PolicyError("庚班只核本机张力簿，旁机读数不得顶替")
+
+
+
 def handbook_blocks() -> list[dict]:
     base = [
         {
@@ -43,6 +67,10 @@ def handbook_blocks() -> list[dict]:
         {
             "title": "纤度封存",
             "body": "外置纤度仪未联机不得自动写入曲线点。正式抱合检须绑定已封存曲线。",
+        },
+        {
+            "title": "络交换筒",
+            "body": "张力回执未达标，换筒号禁止抬正式栏；超差换筒一律进影子匣，庚班只核本机张力簿。",
         },
         {
             "title": "丝绞发运",

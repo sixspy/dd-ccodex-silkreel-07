@@ -209,6 +209,38 @@ CREATE TABLE IF NOT EXISTS stub_cook_bath (
   last_temp_c REAL,
   updated_at TEXT
 );
+
+-- silkreel-07 正式换筒栏：仅张力达标的换筒请求可入行（甲路径单写口）
+CREATE TABLE IF NOT EXISTS bobbin_changes (
+  id INTEGER PRIMARY KEY,
+  change_code TEXT NOT NULL UNIQUE,
+  session_id INTEGER NOT NULL REFERENCES cook_sessions(id),
+  curve_id INTEGER NOT NULL REFERENCES denier_curves(id),
+  spool_id INTEGER REFERENCES bobbin_spools(id),
+  bobbin_no TEXT NOT NULL,
+  machine_code TEXT NOT NULL,
+  tension_cn REAL NOT NULL,
+  lock_generation INTEGER NOT NULL,
+  promoted_from_shadow INTEGER NOT NULL DEFAULT 0,
+  operator TEXT DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
+-- silkreel-07 影子换筒匣：张力超差换筒一律入此，正式栏冻结不动
+CREATE TABLE IF NOT EXISTS shadow_bobbin_changes (
+  id INTEGER PRIMARY KEY,
+  change_code TEXT NOT NULL UNIQUE,
+  session_id INTEGER NOT NULL REFERENCES cook_sessions(id),
+  curve_id INTEGER NOT NULL REFERENCES denier_curves(id),
+  spool_id INTEGER REFERENCES bobbin_spools(id),
+  bobbin_no TEXT NOT NULL,
+  machine_code TEXT NOT NULL,
+  tension_cn REAL NOT NULL,
+  reason TEXT NOT NULL,
+  promoted INTEGER NOT NULL DEFAULT 0,
+  operator TEXT DEFAULT '',
+  created_at TEXT NOT NULL
+);
 """
 
 

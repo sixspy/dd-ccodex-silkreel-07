@@ -12,6 +12,7 @@ from backend import (
     ship_flow,
     skein_flow,
     store,
+    tension_flow,
 )
 from backend.silk_rules import process_steps, warehouse_slots
 
@@ -33,6 +34,7 @@ def pipeline_health(conn) -> list[dict]:
         len(sessions) - open_cook,
         sealed_curves,
         len(bobbin_flow.list_spools(conn)),
+        len(tension_flow.list_formal(conn)),
         formal_ok,
         in_stock,
         len(ship_flow.list_manifests(conn)),

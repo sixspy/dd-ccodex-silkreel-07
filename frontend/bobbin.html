@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>筒管落丝 · 缫丝煮茧台</title>
+  <link rel="stylesheet" href="/assets/app.css" />
+</head>
+<body data-page="bobbin">
+  <div class="shell">
+    <div class="topbar">
+      <div class="brand">落丝<em>筒管</em></div>
+      <div><span id="userbar" class="muted"></span><button id="logout-btn" class="btn ghost" type="button">退出</button></div>
+    </div>
+    <nav class="hnav">
+      <a href="/index.html">总览</a>
+      <a href="/cocoon.html">茧批分拣</a>
+      <a href="/cook.html">煮茧场次</a>
+      <a href="/denier.html">纤度封存</a>
+      <a href="/tension.html">络交张力</a>
+      <a href="/bobbin.html">筒管落丝</a>
+      <a href="/skein.html">丝绞发运</a>
+      <a href="/stubs.html">外设空桩</a>
+    </nav>
+    <div id="stepbar" class="stepbar"></div>
+    <div id="page-err"></div>
+    <div class="card">
+      <h2>落丝入筒</h2>
+      <p class="muted">落丝须绑定已收锅场次；毛重、皮重、净重与计长一并落账。</p>
+      <form id="spool-form" class="inline">
+        <label>筒号</label><input name="spool_code" required />
+        <label>场次 ID</label><input name="session_id" type="number" required />
+        <label>曲线 ID（可空）</label><input name="curve_id" type="number" />
+        <label>毛重 g</label><input name="gross_g" type="number" step="0.1" value="520" />
+        <label>皮重 g</label><input name="tare_g" type="number" step="0.1" value="45" />
+        <label>计长 m</label><input name="length_m" type="number" step="0.1" value="3200" />
+        <button class="btn" type="submit">落丝</button>
+      </form>
+    </div>
+    <div class="card"><h2>筒管列表</h2><div id="spool-list"></div></div>
+  </div>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

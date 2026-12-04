@@ -41,6 +41,40 @@ def acquire(conn, lock_name: str, actor: str, ttl_seconds: int = 120) -> dict:
     return {"lock_name": lock_name, "holder": actor, "generation": gen, "expires_at": expires}
 
 
+def try_lock(conn, lock_name: str, actor: str, ttl_seconds: int = 120) -> int | None:
+    """原子抢锁：返回本次新代际，未抢到返回 None。不自行 commit（供外层事务包裹）。
+
+    用主键条件 UPSERT：仅当锁不存在、或已过期待接管时写入生效。
+    """
+    now = datetime.now(timezone.utc)
+    expires = (now + timedelta(seconds=ttl_seconds)).isoformat()
+    cur = conn.execute(
+        """
+        INSERT INTO mutex_holders(lock_name, holder, generation, expires_at)
+        VALUES (?,?,?,?)
+        ON CONFLICT(lock_name) DO UPDATE SET
+          holder=excluded.holder,
+          generation=mutex_holders.generation + 1,
+          expires_at=excluded.expires_at
+        WHERE mutex_holders.expires_at <= ?
+        """,
+        (lock_name, actor, 1, expires, now.isoformat()),
+    )
+    if cur.rowcount != 1:
+        return None
+    gen = store.fetchone(
+        conn, "SELECT generation FROM mutex_holders WHERE lock_name=?", (lock_name,)
+    )
+    return int(gen["generation"]) if gen else 1
+
+
+def trace(conn, lock_name: str, actor: str, outcome: str) -> None:
+    conn.execute(
+        "INSERT INTO mutex_traces(lock_name, actor, outcome, created_at) VALUES (?,?,?,?)",
+        (lock_name, actor, outcome, datetime.now(timezone.utc).isoformat()),
+    )
+
+
 def release(conn, lock_name: str, actor: str) -> dict:
     held = store.fetchone(conn, "SELECT * FROM mutex_holders WHERE lock_name=?", (lock_name,))
     if not held:

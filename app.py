@@ -24,6 +24,7 @@ from backend import (
     skein_flow,
     silk_rules,
     store,
+    tension_flow,
 )
 
 ROOT = Path(__file__).resolve().parent
@@ -121,6 +122,18 @@ def api_denier_explain(body: DenierExplainBody, authorization: str | None = Head
 def api_dashboard(authorization: str | None = Header(default=None)):
     actor_from(authorization)
     return reports.dashboard(db())
+
+
+@app.get("/api/link-board")
+def api_link_board(authorization: str | None = Header(default=None)):
+    """主链路「络交张力超差禁换筒续络」单条对账（详情不并入管理台三红）。"""
+    actor_from(authorization)
+    conn = db()
+    return {
+        "main_link": "络交张力超差禁换筒续络",
+        "formal_changes": tension_flow.reconcile(conn, "bobbin_changes")["row_count"],
+        "shadow_changes": tension_flow.reconcile(conn, "shadow_bobbin_changes")["row_count"],
+    }
 
 
 @app.get("/api/journal")
@@ -476,6 +489,76 @@ def api_ship(body: ShipBody, authorization: str | None = Header(default=None)):
             consignee=body.consignee,
             actor=user["login_name"],
         )
+    except Exception as e:
+        raise map_err(e) from e
+
+
+# ---------- tension / bobbin change (silkreel-07) ----------
+class BobbinChangeBody(BaseModel):
+    change_code: str
+    session_id: int
+    curve_id: int
+    bobbin_no: str
+    machine_code: str
+
+
+@app.get("/api/tension-page")
+def api_tension_page(
+    machine_code: str = Query(..., min_length=1),
+    authorization: str | None = Header(default=None),
+):
+    actor_from(authorization)
+    return tension_flow.gate(db(), machine_code)
+
+
+@app.get("/api/tension-ledger")
+def api_tension_ledger(
+    machine_code: str = Query(..., min_length=1),
+    authorization: str | None = Header(default=None),
+):
+    actor_from(authorization)
+    return {
+        "machine_code": machine_code,
+        "rows": tension_flow.ledger(db(), machine_code, limit=60),
+    }
+
+
+@app.get("/api/bobbin-changes")
+def api_bobbin_changes(authorization: str | None = Header(default=None)):
+    actor_from(authorization)
+    return {"formal": tension_flow.list_formal(db())}
+
+
+@app.get("/api/shadow-bobbin-changes")
+def api_shadow_bobbin_changes(authorization: str | None = Header(default=None)):
+    actor_from(authorization)
+    return {"rows": tension_flow.list_shadow(db())}
+
+
+@app.post("/api/bobbin-changes")
+def api_bobbin_change(
+    body: BobbinChangeBody, authorization: str | None = Header(default=None)
+):
+    user = actor_from(authorization, write=True)
+    try:
+        return tension_flow.formal_write(
+            db(),
+            change_code=body.change_code,
+            session_id=body.session_id,
+            curve_id=body.curve_id,
+            bobbin_no=body.bobbin_no,
+            machine_code=body.machine_code,
+            actor=user["login_name"],
+        )
+    except Exception as e:
+        raise map_err(e) from e
+
+
+@app.get("/api/reconcile/{table}")
+def api_reconcile(table: str, authorization: str | None = Header(default=None)):
+    actor_from(authorization)
+    try:
+        return tension_flow.reconcile(db(), table)
     except Exception as e:
         raise map_err(e) from e
 

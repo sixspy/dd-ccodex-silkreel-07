@@ -1,0 +1,24 @@
+{
+  "id": "sr-f07",
+  "title": "张力超差却换筒续络",
+  "main_link": "络交张力超差禁换筒续络",
+  "shift_code": "庚班",
+  "machine_code": "张力机-庚01",
+  "foreign_machine_code": "张力机-辛99",
+  "session_code": "煮-庚-07",
+  "curve_code": "纤-庚-07",
+  "spool_code": "筒-庚-07",
+  "bobbin_no": "庚-筒号-07B",
+  "change_code": "换-庚-07-B",
+  "overrun_change_code": "换-庚-07-超差",
+  "tension_cn": 4.9,
+  "passing_tension_cn": 3.2,
+  "band_cn": [2.4, 3.6],
+  "expected": {
+    "formal_rows": 0,
+    "shadow_rows": 1,
+    "shadow_reason": "张力超差",
+    "gate_status": "禁换·超差",
+    "changeable": false
+  }
+}

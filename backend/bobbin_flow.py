@@ -33,7 +33,56 @@ def wind_spool(
     tare_g: float,
     length_m: float,
     actor: str,
+    autocommit: bool = True,
 ) -> dict:
+    sid = _wind_spool_row(
+        conn,
+        spool_code=spool_code,
+        session_id=session_id,
+        curve_id=curve_id,
+        gross_g=gross_g,
+        tare_g=tare_g,
+        length_m=length_m,
+        actor=actor,
+    )
+    if autocommit:
+        conn.commit()
+    return get_spool(conn, sid)
+
+
+def ensure_spool_for_curve(conn, *, session_id: int, curve_id: int, actor: str) -> int:
+    """事务内确保场次/曲线挂一只实筒：已有则复用，否则同事务内落丝（不提交，随外层事务）。"""
+    row = store.fetchone(
+        conn,
+        "SELECT id FROM bobbin_spools WHERE session_id=? AND curve_id=? ORDER BY id DESC LIMIT 1",
+        (session_id, curve_id),
+    )
+    if row:
+        return int(row["id"])
+    sid = _wind_spool_row(
+        conn,
+        spool_code=f"筒-{session_id}-{curve_id}",
+        session_id=session_id,
+        curve_id=curve_id,
+        gross_g=520.0,
+        tare_g=45.0,
+        length_m=3200.0,
+        actor=actor,
+    )
+    return sid
+
+
+def _wind_spool_row(
+    conn,
+    *,
+    spool_code: str,
+    session_id: int,
+    curve_id: int | None,
+    gross_g: float,
+    tare_g: float,
+    length_m: float,
+    actor: str,
+) -> int:
     session = store.fetchone(conn, "SELECT * FROM cook_sessions WHERE id=?", (session_id,))
     if not session:
         raise LookupError("场次不存在")
@@ -62,8 +111,7 @@ def wind_spool(
         f"spool:{sid}",
         {"spool_code": spool_code, "net_g": net_g, "length_m": length_m},
     )
-    conn.commit()
-    return get_spool(conn, sid)
+    return int(sid)
 
 
 def spool_board(conn) -> dict:

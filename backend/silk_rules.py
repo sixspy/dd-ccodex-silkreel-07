@@ -42,6 +42,20 @@ HANDBOOK_EXTRA: list[dict[str, str]] = [
 ]
 
 
+TENSION_BAND_CN = (2.4, 3.6)
+TENSION_REASON_OVERRUN = "张力超差"
+
+
+def tension_in_band(tension_cn: float) -> bool:
+    """络交张力达标带：[2.4, 3.6] cN 闭区间。回执缺失视作未达标。"""
+    lo, hi = TENSION_BAND_CN
+    return lo <= tension_cn <= hi
+
+
+def tension_gate_label(changeable: bool) -> str:
+    return "可换" if changeable else "禁换·超差"
+
+
 def denier_stats(points: Iterable[float]) -> tuple[float, float]:
     vals = list(points)
     if not vals:
@@ -157,6 +171,7 @@ def process_steps() -> list[dict[str, str]]:
         {"key": "cook", "label": "煮茧场次", "hint": "收锅后封存纤度"},
         {"key": "denier", "label": "纤度封存", "hint": "正式检前置"},
         {"key": "bobbin", "label": "落丝筒管", "hint": "绑定收锅场次"},
+        {"key": "tension", "label": "络交张力", "hint": "超差禁换筒续络"},
         {"key": "cohesion", "label": "抱合切断", "hint": "须已封存曲线"},
         {"key": "skein", "label": "丝绞入库", "hint": "写库位与余长"},
         {"key": "ship", "label": "出库扣余", "hint": "须正式合格检"},

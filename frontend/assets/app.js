@@ -170,6 +170,12 @@
     try {
       const data = await api("/api/dashboard");
       const meta = await api("/api/meta");
+      let link = {};
+      try {
+        link = await api("/api/link-board");
+      } catch (e) {
+        link = {};
+      }
       paintStepbar(
         meta.process_steps,
         (data.pipeline || []).map((p) => p.count)
@@ -183,6 +189,8 @@
           ["落丝筒管", data.bobbin.count],
           ["正式合格检", data.cohesion.formal_ok],
           ["在库丝绞", data.skein.in_stock],
+          ["正式换筒", link.formal_changes ?? 0],
+          ["影子换筒匣", link.shadow_changes ?? 0],
         ];
         items.forEach(([label, num]) => {
           kpi.appendChild(
@@ -499,6 +507,185 @@
     reload();
   }
 
+  async function tensionPage() {
+    if (!requireAuth()) return;
+    paintUserBar();
+    loadMetaStepbar();
+    const err = document.getElementById("page-err");
+    const gateBox = document.getElementById("gate-box");
+    const ledgerBox = document.getElementById("tension-ledger");
+    const formalBox = document.getElementById("formal-changes");
+    const cageBox = document.getElementById("shadow-changes");
+    const machineInput = document.getElementById("machine-code");
+    const form = document.getElementById("change-form");
+
+    function paintGate(g) {
+      if (!gateBox) return;
+      gateBox.innerHTML = "";
+      const ok = g.changeable;
+      gateBox.appendChild(
+        el("div", { className: "flash " + (ok ? "ok" : "err") }, [
+          el("strong", { text: "张力闸：" + g.gate_status }),
+          el(
+            "span",
+            {
+              text:
+                " · 本机末读 " +
+                (g.latest_tension_cn == null ? "—" : g.latest_tension_cn) +
+                " cN（达标带 " +
+                g.band_cn[0] +
+                "–" +
+                g.band_cn[1] +
+                " cN）",
+            }
+          ),
+        ])
+      );
+    }
+
+    async function reload() {
+      const machine = (machineInput && machineInput.value) || "张力机-庚01";
+      try {
+        const gate = await api(
+          "/api/tension-page?machine_code=" + encodeURIComponent(machine)
+        );
+        paintGate(gate);
+        const led = await api(
+          "/api/tension-ledger?machine_code=" + encodeURIComponent(machine)
+        );
+        if (ledgerBox) {
+          ledgerBox.innerHTML = "";
+          ledgerBox.appendChild(
+            renderTable(
+              [
+                { key: "curve_code", label: "曲线" },
+                { key: "seq", label: "序" },
+                { key: "denier", label: "纤度" },
+                { key: "tension_cn", label: "张力cN" },
+                { key: "source", label: "来源" },
+              ],
+              led.rows
+            )
+          );
+        }
+        const formal = await api("/api/bobbin-changes");
+        if (formalBox) {
+          formalBox.innerHTML = "";
+          formalBox.appendChild(
+            renderTable(
+              [
+                { key: "change_code", label: "换筒号" },
+                { key: "machine_code", label: "机台" },
+                { key: "tension_cn", label: "回执cN" },
+                { key: "bobbin_no", label: "筒号" },
+              ],
+              formal.formal
+            )
+          );
+        }
+        const cage = await api("/api/shadow-bobbin-changes");
+        if (cageBox) {
+          cageBox.innerHTML = "";
+          cageBox.appendChild(
+            renderTable(
+              [
+                { key: "change_code", label: "换筒号" },
+                { key: "machine_code", label: "机台" },
+                { key: "tension_cn", label: "回执cN" },
+                { key: "reason", label: "入匣原因" },
+                { key: "promoted", label: "升正", render: (r) => (r.promoted ? "已升" : "冻结") },
+              ],
+              cage.rows
+            )
+          );
+        }
+      } catch (e) {
+        flash(err, e.message, "err");
+      }
+    }
+
+    if (machineInput) machineInput.addEventListener("change", reload);
+    if (form) {
+      form.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const fd = new FormData(form);
+        try {
+          await api("/api/bobbin-changes", {
+            method: "POST",
+            body: {
+              change_code: fd.get("change_code"),
+              session_id: parseInt(fd.get("session_id"), 10),
+              curve_id: parseInt(fd.get("curve_id"), 10),
+              bobbin_no: fd.get("bobbin_no"),
+              machine_code: fd.get("machine_code"),
+            },
+          });
+          form.reset();
+          reload();
+        } catch (e) {
+          flash(err, e.message, "err");
+          reload();
+        }
+      });
+    }
+    reload();
+  }
+
+  async function bobbinPage() {
+    if (!requireAuth()) return;
+    paintUserBar();
+    loadMetaStepbar();
+    const err = document.getElementById("page-err");
+    const list = document.getElementById("spool-list");
+    const form = document.getElementById("spool-form");
+    async function reload() {
+      try {
+        const rows = await api("/api/spools");
+        if (list) {
+          list.innerHTML = "";
+          list.appendChild(
+            renderTable(
+              [
+                { key: "spool_code", label: "筒号" },
+                { key: "session_code", label: "场次" },
+                { key: "net_g", label: "净重g" },
+                { key: "length_m", label: "计长m" },
+                { key: "status", label: "状态" },
+              ],
+              rows
+            )
+          );
+        }
+      } catch (e) {
+        flash(err, e.message, "err");
+      }
+    }
+    if (form) {
+      form.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const fd = new FormData(form);
+        try {
+          await api("/api/spools", {
+            method: "POST",
+            body: {
+              spool_code: fd.get("spool_code"),
+              session_id: parseInt(fd.get("session_id"), 10),
+              curve_id: fd.get("curve_id") ? parseInt(fd.get("curve_id"), 10) : null,
+              gross_g: parseFloat(fd.get("gross_g")),
+              tare_g: parseFloat(fd.get("tare_g")),
+              length_m: parseFloat(fd.get("length_m")),
+            },
+          });
+          form.reset();
+          reload();
+        } catch (e) {
+          flash(err, e.message, "err");
+        }
+      });
+    }
+    reload();
+  }
+
   function markNav() {
     const path = window.location.pathname.split("/").pop() || "";
     document.querySelectorAll(".hnav a").forEach((a) => {
@@ -514,6 +701,8 @@
   else if (page === "cocoon") cocoonPage();
   else if (page === "cook") cookPage();
   else if (page === "denier") denierPage();
+  else if (page === "tension") tensionPage();
+  else if (page === "bobbin") bobbinPage();
   else if (page === "skein") skeinPage();
   else if (page === "stubs") stubsPage();
 })();
